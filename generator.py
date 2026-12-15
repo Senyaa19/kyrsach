@@ -1,56 +1,8 @@
 import random
 from datetime import datetime, timedelta
+from faker import Faker
 import pandas as pd
 
-
-FIRST_NAMES_MALE = [
-    "Александр", "Дмитрий", "Сергей", "Андрей", "Алексей",
-    "Максим", "Артём", "Иван", "Павел", "Евгений",
-    "Николай", "Владимир", "Денис", "Роман", "Кирилл",
-    "Виктор", "Михаил", "Олег", "Юрий", "Игорь",
-    "Вадим", "Антон", "Илья", "Константин", "Станислав",
-    "Владислав", "Руслан", "Геннадий", "Валерий", "Анатолий",
-    "Леонид", "Борис", "Вячеслав", "Егор", "Тимур",
-    "Глеб", "Матвей", "Никита", "Степан", "Фёдор",
-]
-
-FIRST_NAMES_FEMALE = [
-    "Елена", "Ольга", "Наталья", "Татьяна", "Ирина",
-    "Анна", "Мария", "Светлана", "Екатерина", "Юлия",
-    "Анастасия", "Виктория", "Дарья", "Марина", "Ксения",
-    "Людмила", "Галина", "Надежда", "Валентина", "Лариса",
-    "Оксана", "Алина", "Полина", "Вероника", "Диана",
-    "Кристина", "Александра", "Евгения", "Валерия", "София",
-    "Маргарита", "Яна", "Алеся", "Тамара", "Нина",
-    "Любовь", "Инна", "Жанна", "Снежана", "Ульяна",
-]
-
-PATRONYMICS_MALE = [
-    "Александрович", "Дмитриевич", "Сергеевич", "Андреевич", "Алексеевич",
-    "Николаевич", "Владимирович", "Иванович", "Павлович", "Викторович",
-    "Михайлович", "Олегович", "Юрьевич", "Игоревич", "Евгеньевич",
-    "Валерьевич", "Анатольевич", "Геннадьевич", "Леонидович", "Васильевич",
-    "Петрович", "Фёдорович", "Степанович", "Борисович", "Вячеславович",
-    "Константинович", "Романович", "Максимович", "Денисович", "Станиславович",
-]
-
-PATRONYMICS_FEMALE = [
-    "Александровна", "Дмитриевна", "Сергеевна", "Андреевна", "Алексеевна",
-    "Николаевна", "Владимировна", "Ивановна", "Павловна", "Викторовна",
-    "Михайловна", "Олеговна", "Юрьевна", "Игоревна", "Евгеньевна",
-    "Валерьевна", "Анатольевна", "Геннадьевна", "Леонидовна", "Васильевна",
-    "Петровна", "Фёдоровна", "Степановна", "Борисовна", "Вячеславовна",
-    "Константиновна", "Романовна", "Максимовна", "Денисовна", "Станиславовна",
-]
-
-LAST_NAMES_UNDECLINED = [
-    "Мороз", "Бондаренко", "Жук", "Мельник", "Карпович",
-    "Тарасевич", "Григорович", "Петрович", "Сидоренко", "Климович",
-    "Борисевич", "Ковалёнок", "Лукашевич", "Станкевич", "Мацкевич",
-    "Адамович", "Якубович", "Василевич", "Данилович", "Павлович",
-    "Александрович", "Михальчук", "Ковальчук", "Шевчук", "Ткачук",
-    "Мельничук", "Бондарчук", "Кравчук", "Савчук",
-]
 
 CLAIM_TYPES = {
     "payout_claim": {
@@ -123,6 +75,57 @@ INCIDENT_CATEGORIES = [
     "Страхование от несчастных случаев и болезней",
 ]
 
+INCIDENT_SUMMARIES_BY_CATEGORY = {
+    "ОСГО владельцев ТС": [
+        "ДТП на перекрёстке, повреждены бампер и крыло автомобиля потерпевшего",
+        "Столкновение при перестроении в городском потоке, оформлен европротокол",
+        "Наезд на стоящее транспортное средство во дворе, повреждена дверь",
+        "ДТП с участием двух легковых автомобилей, требуется ремонт кузова",
+    ],
+    "АвтоКАСКО (добровольное)": [
+        "Повреждение кузова и лобового стекла в результате падения ветки",
+        "ДТП в сложных погодных условиях, сработали подушки безопасности",
+        "Царапины и вмятина на парковке торгового центра неустановленным лицом",
+        "Повреждение ходовой части при наезде на дорожное препятствие",
+    ],
+    "Медицинское страхование (ДМС)": [
+        "Острое заболевание, потребовались консультация врача и лабораторные анализы",
+        "Направление на плановую диагностику и амбулаторное лечение по программе ДМС",
+        "Экстренное обращение в клинику с острой болью и назначение медикаментов",
+        "Стоматологическая помощь по страховому случаю в рамках лимита полиса",
+    ],
+    "Страхование жилых помещений и имущества": [
+        "Залитие квартиры сверху из-за разрыва подводки на кухне",
+        "Повреждение отделки и бытовой техники в результате короткого замыкания",
+        "Подтопление помещения после сильного ливня и протечки кровли",
+        "Повреждение оконного блока и мебели из-за порывистого ветра",
+    ],
+    "Страхование от несчастных случаев и болезней": [
+        "Бытовая травма с растяжением связок и временной потерей трудоспособности",
+        "Перелом конечности при падении на скользком участке, открыт больничный лист",
+        "Травма во время занятий спортом, зафиксированная в травмпункте",
+        "Временная нетрудоспособность вследствие острого заболевания",
+    ],
+}
+
+POLICY_TYPE_BY_CATEGORY = {
+    "ОСГО владельцев ТС": "ОСГО",
+    "АвтоКАСКО (добровольное)": "АвтоКАСКО",
+    "Медицинское страхование (ДМС)": "ДМС",
+    "Страхование жилых помещений и имущества": "имущество",
+    "Страхование от несчастных случаев и болезней": "несчастный случай",
+}
+
+CITIES_BY_REGION = {
+    "г. Минск": ["Минск"],
+    "Минская": ["Борисов", "Солигорск", "Молодечно", "Слуцк", "Жодино"],
+    "Брестская": ["Брест", "Барановичи", "Пинск", "Кобрин"],
+    "Витебская": ["Витебск", "Орша", "Новополоцк", "Полоцк"],
+    "Гомельская": ["Гомель", "Мозырь", "Жлобин", "Речица"],
+    "Гродненская": ["Гродно", "Лида", "Слоним", "Волковыск"],
+    "Могилёвская": ["Могилёв", "Бобруйск", "Осиповичи", "Горки"],
+}
+
 URGENCY_BY_PRIORITY = {
     "высокий": [
         "требуется срочное рассмотрение и оперативное принятие решения",
@@ -177,13 +180,11 @@ def corrupt_word(word: str, rng: random.Random) -> str:
     return "".join(chars)
 
 
-def generate_full_name(rng: random.Random) -> str:
-    is_female = rng.random() < 0.5
-    last_name = rng.choice(LAST_NAMES_UNDECLINED)
-    first_name = rng.choice(FIRST_NAMES_FEMALE if is_female else FIRST_NAMES_MALE)
-    patronymic = rng.choice(PATRONYMICS_FEMALE if is_female else PATRONYMICS_MALE)
-
-    full_name = f"{last_name} {first_name} {patronymic}"
+def generate_full_name(fake: Faker, rng: random.Random) -> str:
+    if rng.random() < 0.5:
+        full_name = f"{fake.last_name_female()} {fake.first_name_female()} {fake.middle_name_female()}"
+    else:
+        full_name = f"{fake.last_name_male()} {fake.first_name_male()} {fake.middle_name_male()}"
 
     if rng.random() < 0.08:
         parts = full_name.split(" ")
@@ -196,22 +197,75 @@ def generate_full_name(rng: random.Random) -> str:
     return full_name
 
 
+def generate_phone(rng: random.Random) -> str:
+    code = rng.choice(["29", "33", "44", "25"])
+    part1 = rng.randint(100, 999)
+    part2 = rng.randint(10, 99)
+    part3 = rng.randint(10, 99)
+    return f"+375 ({code}) {part1}-{part2}-{part3}"
+
+
+def generate_address(fake: Faker, rng: random.Random) -> str:
+    region_weights = [22, 14, 13, 12, 14, 12, 13]
+    regions = list(CITIES_BY_REGION.keys())
+    region = rng.choices(regions, weights=region_weights, k=1)[0]
+    place = rng.choice(CITIES_BY_REGION[region])
+    if rng.random() < 0.05:
+        place = corrupt_word(place, rng)
+
+    street = fake.street_name()
+    house = rng.randint(1, 180)
+    flat = rng.randint(1, 240)
+
+    if region == "г. Минск" or place.lower() == "минск":
+        addr = f"г. Минск, {street}, д. {house}, кв. {flat}"
+    else:
+        addr = f"{region} обл., г. {place}, {street}, д. {house}, кв. {flat}"
+
+    if rng.random() < 0.05:
+        addr = addr.lower()
+    return addr
+
+
+def generate_policy_number(policy_type: str, created_dt: datetime, rng: random.Random) -> str:
+    prefixes = {
+        "ОСГО": "OSG",
+        "АвтоКАСКО": "KSK",
+        "ДМС": "DMS",
+        "имущество": "PRP",
+        "несчастный случай": "ACD",
+    }
+    prefix = prefixes.get(policy_type, "POL")
+    num = rng.randint(100000, 999999)
+
+    if rng.random() < 0.04:
+        digits = list(str(num))
+        idx = rng.randint(0, len(digits) - 1)
+        digits[idx] = str((int(digits[idx]) + 1) % 10)
+        num_str = "".join(digits)
+    else:
+        num_str = str(num)
+
+    issue_dt = created_dt - timedelta(days=rng.randint(1, 365))
+    date_str = issue_dt.strftime("%d%m%Y")
+    return f"{prefix}-{num_str}-{date_str}"
+
+
 def generate_amount_byn(claim_key: str, incident_cat: str, rng: random.Random) -> float:
     ranges_by_category = {
-        "ОСГО владельцев ТС (Указ № 530)": (150.0, 6500.0),
+        "ОСГО владельцев ТС": (150.0, 6500.0),
         "АвтоКАСКО (добровольное)": (250.0, 9500.0),
         "Медицинское страхование (ДМС)": (80.0, 3200.0),
         "Страхование жилых помещений и имущества": (120.0, 7500.0),
         "Страхование от несчастных случаев и болезней": (100.0, 4500.0),
     }
     low, high = ranges_by_category.get(incident_cat, (100.0, 5000.0))
-
+    
     # Для споров по сумме и перерасчёта суммы чаще меньше основной выплаты
     if claim_key in ("amount_dispute", "recalculation_correction"):
         high = min(high, 4000.0)
 
-    amount = rng.uniform(low, high)
-    return round(amount, 2)
+    return round(rng.uniform(low, high), 2)
 
 
 def choose_priority(claim_key: str, incident_cat: str, rng: random.Random) -> str:
@@ -223,7 +277,7 @@ def choose_priority(claim_key: str, incident_cat: str, rng: random.Random) -> st
         "recalculation_correction": [0.20, 0.55, 0.25],
     }
     weights = list(weights_map[claim_key])
-    if incident_cat in ("Медицинское страхование (ДМС)", "ОСГО владельцев ТС (Указ № 530)"):
+    if incident_cat in ("Медицинское страхование (ДМС)", "ОСГО владельцев ТС"):
         weights[0] += 0.10
         weights[2] = max(0.05, weights[2] - 0.10)
     return rng.choices(["высокий", "средний", "низкий"], weights=weights, k=1)[0]
@@ -245,6 +299,9 @@ def inject_text_typos(text: str, rng: random.Random, prob: float = 0.35) -> str:
 
 def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
     rng = random.Random(seed)
+    fake = Faker("ru_RU")
+    fake.seed_instance(seed)
+
     type_keys = list(CLAIM_TYPES.keys())
     start_dt = datetime(2026, 1, 1, 9, 0, 0)
     rows = []
@@ -253,6 +310,12 @@ def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
         c_key = rng.choice(type_keys)
         c_info = CLAIM_TYPES[c_key]
         incident_cat = rng.choice(INCIDENT_CATEGORIES)
+        incident_summary = rng.choice(INCIDENT_SUMMARIES_BY_CATEGORY[incident_cat])
+        policy_type = POLICY_TYPE_BY_CATEGORY[incident_cat]
+
+        created_dt = start_dt + timedelta(minutes=rng.randint(0, 60 * 24 * 180))
+        created_str = created_dt.strftime("%Y-%m-%d %H:%M:%S")
+        policy_number = generate_policy_number(policy_type, created_dt, rng)
         priority = choose_priority(c_key, incident_cat, rng)
 
         template = rng.choice(c_info["templates"])
@@ -260,18 +323,26 @@ def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
         raw_text = template.format(urgency_phrase=urgency_phrase)
         text = inject_text_typos(raw_text, rng, prob=0.35)
 
-        full_name = generate_full_name(rng)
+        full_name = generate_full_name(fake, rng)
+        phone = generate_phone(rng)
+        address = generate_address(fake, rng)
         amount_byn = generate_amount_byn(c_key, incident_cat, rng)
-        created_dt = start_dt + timedelta(minutes=rng.randint(0, 60 * 24 * 180))
-        created_str = created_dt.strftime("%Y-%m-%d %H:%M:%S")
         channel = rng.choice(CHANNELS)
 
         if rng.random() < 0.02:
             full_name = None
         if rng.random() < 0.03:
+            phone = None
+        if rng.random() < 0.02:
+            address = None
+        if rng.random() < 0.03:
+            policy_number = None
+        if rng.random() < 0.03:
             amount_byn = None
         if rng.random() < 0.015:
             text = None
+        if rng.random() < 0.04:
+            incident_summary = None
         if rng.random() < 0.05:
             incident_cat = None
 
@@ -279,11 +350,16 @@ def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
             {
                 "claim_id": f"CLM-{i:05d}",
                 "full_name": full_name,
-                "amount_byn": amount_byn,
-                "claim_text": text,
+                "phone": phone,
+                "address": address,
+                "policy_type": policy_type,
+                "policy_number": policy_number,
                 "claim_type": c_info["label"],
                 "priority": priority,
                 "incident_category": incident_cat,
+                "incident_summary": incident_summary,
+                "claim_text": text,
+                "amount_byn": amount_byn,
                 "channel": channel,
                 "created_at": created_str,
             }
