@@ -3,8 +3,9 @@ from datetime import datetime
 import pandas as pd
 
 # Путь к вашему датасету
-CSV_PATH_CLEAN = Path(r"C:\Users\Home\Desktop\kyrsach\data\claims_clean.csv")
-CSV_PATH = Path(r"C:\Users\Home\Desktop\kyrsach\insurance_claims_rb_5000.csv")
+BASE_DIR = Path(__file__).resolve().parent
+CSV_PATH_CLEAN = BASE_DIR / "data" / "claims_clean.csv"
+CSV_PATH = BASE_DIR / "insurance_claims_rb_5000.csv"
 OUTPUT_MD = CSV_PATH.with_name("dataset_passport.md")
 
 # Описания полей для паспорта (взяты из схемы вашего генератора)
