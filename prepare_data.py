@@ -3,9 +3,9 @@ import re
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-
-INPUT_FILE = "insurance_claims_rb_5000.csv"
 OUTPUT_DIR = Path("data")
+INPUT_FILE = OUTPUT_DIR / "insurance_claims_rb_5000.csv"
+
 RANDOM_STATE = 42
 
 # Поля с персональными данными и техническими реквизитами, которые не нужны для обучения модели
@@ -42,11 +42,11 @@ def run_eda(df: pd.DataFrame, title: str = "ПАСПОРТ И РАЗВЕДОЧН
 
     print("--- Дубликаты ---")
     print(f"Полные дубли строк: {df.duplicated().sum()}")
-    if "claim_id" in df.columns:
-        print(f"Дубли claim_id: {df['claim_id'].duplicated().sum()}")
     norm_text = df["claim_text"].fillna("").str.lower().str.strip()
+    
     print(f"Дубли claim_text (точные): {df['claim_text'].dropna().duplicated().sum()}")
-    print(f"Дубли claim_text (после нормализации): {norm_text[norm_text != ''].duplicated().sum()}\n")
+    df["claim_text"] = norm_text
+    print(f"Дубли claim_text (после нормализации): {df['claim_text'].dropna().duplicated().sum()}\n")
 
     for target in ("claim_type", "priority"):
         print(f"--- Распределение целевой переменной: {target} ---")
@@ -73,17 +73,15 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     initial_rows = len(df)
 
-    # 1. Удаление полных дубликатов и дубликатов по claim_id
+    # 1. Удаление полных дубликатов и дубликатов по claim_text
     df = df.drop_duplicates()
-    if "claim_id" in df.columns:
-        df = df.drop_duplicates(subset=["claim_id"], keep="first")
-    print(f"Удалено дубликатов строк/claim_id: {initial_rows - len(df)}")
+    df = df.drop_duplicates(subset=["claim_text"], keep="first")
+    print(f"Удалено дубликатов строк claim_text: {initial_rows - len(df)}")
 
     # 2. Удаление строк с пропусками в критичных полях (текст обращения и целевые классы)
     before_drop_na = len(df)
-    df = df.dropna(subset=["claim_text", "claim_type", "priority"])
-    df = df[df["claim_text"].astype(str).str.strip() != ""]
-    print(f"Удалено строк с пустым claim_text / целевыми метками: {before_drop_na - len(df)}")
+    df = df.dropna(subset=["claim_type", "priority"])
+    print(f"Удалено строк с пустым целевыми метками: {before_drop_na - len(df)}")
 
     # 3. Заполнение пропусков в остальных признаках
     if "incident_category" in df.columns:
@@ -94,15 +92,21 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
         df["amount"] = df["amount"].fillna(df["amount"].median())
 
     # 4. Нормализация текстовых полей
-    df["claim_text"] = df["claim_text"].apply(normalize_text)
-    if "incident_summary" in df.columns:
-        df["incident_summary"] = df["incident_summary"].apply(normalize_text)
+    text_cols = df.select_dtypes(include=['string']).columns
+    for col in text_cols:
+        df[col] = (
+            df[col]
+            .fillna('')
+            .str.lower()
+            .str.replace(r'[^\w\s]', '', regex=True)
+            .str.replace(r'\s+', ' ', regex=True)
+            .str.strip()
+        )
 
-    # 5. Удаление ненужных полей (персональные данные и реквизиты)
+    # 5. Удаление неинформативных полей
     cols_existing = [col for col in COLUMNS_TO_DROP if col in df.columns]
     df = df.drop(columns=cols_existing)
-    print(f"Удалены ненужные столбцы: {cols_existing}")
-    print(f"Итоговый размер после очистки: {df.shape[0]} строк, {df.shape[1]} столбцов\n")
+    print(f"Удалены неинформативные столбцы: {cols_existing}")
 
     return df.reset_index(drop=True)
 

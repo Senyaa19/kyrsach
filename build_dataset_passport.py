@@ -5,8 +5,9 @@ import pandas as pd
 # Путь к вашему датасету
 BASE_DIR = Path(__file__).resolve().parent
 CSV_PATH_CLEAN = BASE_DIR / "data" / "claims_clean.csv"
-CSV_PATH = BASE_DIR / "insurance_claims_rb_5000.csv"
-OUTPUT_MD = CSV_PATH.with_name("dataset_passport.md")
+CSV_PATH = BASE_DIR / "data" / "insurance_claims_rb_5000.csv"
+DOC_PATH = BASE_DIR / "doc" 
+OUTPUT_PATH = DOC_PATH / "dataset_passport.md"
 
 # Описания полей для паспорта (взяты из схемы вашего генератора)
 COLUMN_DESCRIPTIONS = {
@@ -93,7 +94,8 @@ def schema_info(df: pd.DataFrame) -> str:
     schema_lines.append("")
     return "\n".join(schema_lines)
 
-def build_passport(csv_path: Path, csv_path_clean: Path, output_md: Path) -> None:
+def build_passport(csv_path: Path, csv_path_clean: Path, output_path: Path) -> None:
+    DOC_PATH.mkdir(parents=True, exist_ok=True)
     for path in [csv_path, csv_path_clean]:
       if not path.exists():
           raise FileNotFoundError(f"Файл не найден: {path}")
@@ -154,9 +156,9 @@ def build_passport(csv_path: Path, csv_path_clean: Path, output_md: Path) -> Non
         f"{ammount_clean}"
     ]
 
-    output_md.write_text("\n".join(md_parts), encoding="utf-8")
-    print(f"Паспорт набора данных сохранён: {output_md}")
+    output_path.write_text("\n".join(md_parts), encoding="utf-8")
+    print(f"Паспорт набора данных сохранён: {output_path}")
 
 
 if __name__ == "__main__":
-    build_passport(CSV_PATH, CSV_PATH_CLEAN, OUTPUT_MD)
+    build_passport(CSV_PATH, CSV_PATH_CLEAN, OUTPUT_PATH)
