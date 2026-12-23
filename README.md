@@ -15,3 +15,5 @@
    py -m prepare_data
 - Сформировать паспорт данных
    py -m build_dataset_passport
+- Выполнить обучение модели
+   py -m train
