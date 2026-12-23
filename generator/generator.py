@@ -4,19 +4,27 @@ from datetime import datetime, timedelta
 from faker import Faker
 import pandas as pd
 
-OUT_PATH = Path(__file__).resolve().parent.parent / "data"
-OUT_FILE = OUT_PATH / "insurance_claims_rb_5000.csv"
 from generator.claim_constants import (
     CATEGORIES,
     CHANNELS,
     CITIES_BY_REGION,
     CLAIM_TYPES,
+    MIXED_TEMPLATES,
+    NEUTRAL_TAILS,
+    PHONE_CODES,
+    PRIORITY_WEIGHTS_MAP,
+    REGION_WEIGHTS,
+    SHORT_OR_NOISY_TEXTS,
+    TYPO_REPLACEMENTS,
     URGENCY_BY_PRIORITY,
 )
 
+OUT_PATH = Path(__file__).resolve().parent.parent / "data"
+OUT_FILE = OUT_PATH / "insurance_claims_rb_5000.csv"
+
 CATEGORY_CODES = list(CATEGORIES.keys())
 TYPE_KEYS = list(CLAIM_TYPES.keys())
-PRIOTITY = list(URGENCY_BY_PRIORITY.keys())
+PRIORITY_LEVELS = list(URGENCY_BY_PRIORITY.keys())
 
 
 def corrupt_word(word: str, rng: random.Random) -> str:
@@ -24,7 +32,7 @@ def corrupt_word(word: str, rng: random.Random) -> str:
     if len(letters) < 4:
         return word
 
-    mode = rng.choice(["swap", "drop", "replace"])
+    mode = rng.choice(["swap", "drop", "replace", "double"])
     chars = list(word)
 
     if mode == "swap":
@@ -34,13 +42,15 @@ def corrupt_word(word: str, rng: random.Random) -> str:
     elif mode == "drop":
         idx = rng.choice(letters[1:-1])
         chars.pop(idx)
+    elif mode == "double":
+        idx = rng.choice(letters[1:-1])
+        chars.insert(idx, chars[idx])
     else:
-        replacements = {"о": "а", "а": "о", "е": "и", "и": "е", "т": "д", "з": "с"}
-        candidates = [i for i in letters[1:] if chars[i].lower() in replacements]
+        candidates = [i for i in letters[1:] if chars[i].lower() in TYPO_REPLACEMENTS]
         if candidates:
             idx = rng.choice(candidates)
             orig = chars[idx]
-            sub = replacements[orig.lower()]
+            sub = TYPO_REPLACEMENTS[orig.lower()]
             chars[idx] = sub.upper() if orig.isupper() else sub
 
     return "".join(chars)
@@ -48,9 +58,13 @@ def corrupt_word(word: str, rng: random.Random) -> str:
 
 def generate_full_name(fake: Faker, rng: random.Random) -> str:
     if rng.random() < 0.5:
-        full_name = f"{fake.last_name_female()} {fake.first_name_female()} {fake.middle_name_female()}"
+        full_name = (
+            f"{fake.last_name_female()} {fake.first_name_female()} {fake.middle_name_female()}"
+        )
     else:
-        full_name = f"{fake.last_name_male()} {fake.first_name_male()} {fake.middle_name_male()}"
+        full_name = (
+            f"{fake.last_name_male()} {fake.first_name_male()} {fake.middle_name_male()}"
+        )
 
     if rng.random() < 0.08:
         parts = full_name.split(" ")
@@ -64,7 +78,7 @@ def generate_full_name(fake: Faker, rng: random.Random) -> str:
 
 
 def generate_phone(rng: random.Random) -> str:
-    code = rng.choice(["29", "33", "44", "25"])
+    code = rng.choice(PHONE_CODES)
     part1 = rng.randint(100, 999)
     part2 = rng.randint(10, 99)
     part3 = rng.randint(10, 99)
@@ -82,9 +96,8 @@ def generate_email(fake: Faker, channel: str, rng: random.Random) -> str | None:
 
 
 def generate_address(fake: Faker, rng: random.Random) -> str:
-    region_weights = [22, 14, 13, 12, 14, 12, 13]
     regions = list(CITIES_BY_REGION.keys())
-    region = rng.choices(regions, weights=region_weights, k=1)[0]
+    region = rng.choices(regions, weights=REGION_WEIGHTS, k=1)[0]
     place = rng.choice(CITIES_BY_REGION[region])
     if rng.random() < 0.05:
         place = corrupt_word(place, rng)
@@ -119,47 +132,92 @@ def generate_policy_number(prefix: str, created_dt: datetime, rng: random.Random
     return f"{prefix}-{num_str}-{date_str}"
 
 
-def generate_amount(claim_key: str, range: tuple[float, float], rng: random.Random) -> float:
-    low, high = range
+def generate_amount(claim_key: str, amount_range: tuple[float, float], rng: random.Random) -> float:
+    low, high = amount_range
     if claim_key in ("amount_dispute", "recalculation_correction"):
         high = min(high, 4000.0)
+    if rng.random() < 0.03:
+        high *= 1.5
     return round(rng.uniform(low, high), 2)
 
 
-def choose_priority(claim_key: str, incident_cat: str, rng: random.Random) -> str:
-    weights_map = {
-        "payout_claim": [0.25, 0.55, 0.20],
-        "delay_complaint": [0.40, 0.45, 0.15],
-        "amount_dispute": [0.35, 0.50, 0.15],
-        "refusal_appeal": [0.55, 0.35, 0.10],
-        "recalculation_correction": [0.20, 0.55, 0.25],
-    }
-    weights = list(weights_map[claim_key])
-    if incident_cat in ("DMS", "OSG"):
+def choose_priority(
+    claim_key: str,
+    cat_code: str,
+    amount: float,
+    channel: str,
+    rng: random.Random,
+) -> str:
+    weights = list(PRIORITY_WEIGHTS_MAP[claim_key])
+
+    if cat_code in ("DMS", "OSG"):
         weights[0] += 0.10
         weights[2] = max(0.05, weights[2] - 0.10)
-    return rng.choices(PRIOTITY, weights=weights, k=1)[0]
 
+    if amount >= 4500.0:
+        weights[0] += 0.15
+        weights[2] = max(0.03, weights[2] - 0.10)
+    elif amount < 400.0:
+        weights[2] += 0.15
+        weights[0] = max(0.05, weights[0] - 0.10)
 
-def inject_text_typos(text: str, rng: random.Random, prob: float = 0.35) -> str:
-    if rng.random() > prob:
-        return text
-    words = text.split(" ")
-    n_errors = rng.choice([1, 2])
-    for _ in range(n_errors):
-        w_idx = rng.randint(0, len(words) - 1)
-        words[w_idx] = corrupt_word(words[w_idx], rng)
-    result = " ".join(words)
-    if rng.random() < 0.2:
-        result = result.lower()
-    return result
+    if channel == "registered_mail":
+        weights[0] += 0.08
+
+    if rng.random() < 0.1:
+        return rng.choice(PRIORITY_LEVELS)
+
+    return rng.choices(PRIORITY_LEVELS, weights=weights, k=1)[0]
 
 
 def pick_template(claim_key: str, cat_code: str, rng: random.Random) -> str:
     claim_cfg = CLAIM_TYPES[claim_key]
-    specific = claim_cfg["templates_by_category"].get(cat_code, [])
+    specific = claim_cfg["templates_by_category"].get(cat_code)
     pool = specific + claim_cfg["general_templates"]
     return rng.choice(pool)
+
+
+def build_claim_text(
+    claim_key: str,
+    cat_code: str,
+    policy_type: str,
+    priority: str,
+    rng: random.Random,
+    leak_prob: float = 0.20,
+) -> str:
+    roll = rng.random()
+    if roll < 0.05:
+        base_text = rng.choice(SHORT_OR_NOISY_TEXTS)
+    elif roll < 0.1:
+        base_text = rng.choice(MIXED_TEMPLATES).format(policy_type=policy_type)
+    else:
+        template = pick_template(claim_key, cat_code, rng)
+        if rng.random() < leak_prob:
+            phrase = rng.choice(URGENCY_BY_PRIORITY[priority])
+        else:
+            phrase = rng.choice(NEUTRAL_TAILS)
+        base_text = template.format(urgency_phrase=phrase)
+
+    if rng.random() < 0.15:
+        base_text = base_text.replace("Досудебная претензия:", "Обращение:").replace(
+            "Жалоба на ", "Вопрос по "
+        )
+
+    return base_text
+
+
+def inject_text_typos(text: str, rng: random.Random, prob: float = 0.55) -> str:
+    if rng.random() > prob:
+        return text
+    words = text.split(" ")
+    n_errors = rng.choice([1, 2, 3, 4])
+    for _ in range(n_errors):
+        w_idx = rng.randint(0, len(words) - 1)
+        words[w_idx] = corrupt_word(words[w_idx], rng)
+    result = " ".join(words)
+    if rng.random() < 0.35:
+        result = result.lower()
+    return result
 
 
 def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
@@ -175,7 +233,6 @@ def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
         c_info = CLAIM_TYPES[c_key]
         cat_code = rng.choice(CATEGORY_CODES)
         cat_info = CATEGORIES[cat_code]
-        cat_range = cat_info["claim_range"]
 
         incident_cat = cat_info["category"]
         incident_summary = rng.choice(cat_info["summaries"])
@@ -184,27 +241,32 @@ def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
         created_dt = start_dt + timedelta(minutes=rng.randint(0, 60 * 24 * 180))
         created_str = created_dt.strftime("%Y-%m-%d %H:%M:%S")
         policy_number = generate_policy_number(cat_code, created_dt, rng)
-        priority = choose_priority(c_key, cat_code, rng)
-
-        template = pick_template(c_key, cat_code, rng)
-        urgency_phrase = rng.choice(URGENCY_BY_PRIORITY[priority])
-        raw_text = template.format(urgency_phrase=urgency_phrase)
-        text = inject_text_typos(raw_text, rng, prob=0.35)
 
         full_name = generate_full_name(fake, rng)
         phone = generate_phone(rng)
         channel = rng.choice(CHANNELS)
         email = generate_email(fake, channel, rng)
         address = generate_address(fake, rng)
-        amount = generate_amount(c_key, cat_range, rng)
+        amount = generate_amount(c_key, cat_info["claim_range"], rng)
+
+        priority = choose_priority(c_key, cat_code, amount, channel, rng)
+        raw_text = build_claim_text(
+            claim_key=c_key,
+            cat_code=cat_code,
+            policy_type=policy_type,
+            priority=priority,
+            rng=rng,
+            leak_prob=0.8,
+        )
+        text = inject_text_typos(raw_text, rng, prob=0.55)
 
         if rng.random() < 0.03:
             phone = None
         if rng.random() < 0.02:
             address = None
-        if rng.random() < 0.015:
+        if rng.random() < 0.025:
             text = None
-        if rng.random() < 0.05:
+        if rng.random() < 0.08:
             incident_cat = None
 
         rows.append(
@@ -233,7 +295,7 @@ def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
 def main() -> None:
     OUT_PATH.mkdir(parents=True, exist_ok=True)
     df = generate_dataset(n_rows=5000, seed=42)
-    df.to_csv( OUT_FILE, index=False, encoding="utf-8-sig")
+    df.to_csv(OUT_FILE, index=False, encoding="utf-8-sig")
     print(f"Сохранено строк: {len(df)} -> {OUT_FILE}")
     print(df.isna().sum())
 
