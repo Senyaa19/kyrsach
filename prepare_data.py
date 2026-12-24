@@ -115,24 +115,14 @@ def split_dataset(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Data
     # Стратификация одновременно по двум целевым переменным
     strat_key = df["claim_type"].astype(str) + "||" + df["priority"].astype(str)
 
-    # 70% train, 30% temp
-    train_df, temp_df = train_test_split(
+    # 80% train, 20% temp
+    train_df, test_df = train_test_split(
         df,
-        test_size=0.30,
+        test_size=0.20,
         random_state=RANDOM_STATE,
         stratify=strat_key,
     )
-
-    # 30% temp -> 15% val, 15% test
-    temp_strat = temp_df["claim_type"].astype(str) + "||" + temp_df["priority"].astype(str)
-    val_df, test_df = train_test_split(
-        temp_df,
-        test_size=0.50,
-        random_state=RANDOM_STATE,
-        stratify=temp_strat,
-    )
-
-    return train_df, val_df, test_df
+    return train_df, test_df
 
 
 def main() -> None:
@@ -142,18 +132,16 @@ def main() -> None:
     df_clean = preprocess_data(df)
     run_eda(df_clean, title="EDA ПОСЛЕ ОЧИСТКИ")
 
-    train_df, val_df, test_df = split_dataset(df_clean)
+    train_df, test_df = split_dataset(df_clean)
     OUTPUT_DIR.mkdir(exist_ok=True)
 
     df_clean.to_csv(OUTPUT_DIR / "claims_clean.csv", index=False, encoding="utf-8-sig")
     train_df.to_csv(OUTPUT_DIR / "train.csv", index=False, encoding="utf-8-sig")
-    val_df.to_csv(OUTPUT_DIR / "val.csv", index=False, encoding="utf-8-sig")
     test_df.to_csv(OUTPUT_DIR / "test.csv", index=False, encoding="utf-8-sig")
 
     print("=== РАЗБИЕНИЕ ЗАВЕРШЕНО ===")
     print(f"clean: {len(df_clean)} строк -> data/claims_clean.csv")
     print(f"train: {len(train_df)} строк ({len(train_df)/len(df_clean)*100:.1f}%) -> data/train.csv")
-    print(f"val:   {len(val_df)} строк ({len(val_df)/len(df_clean)*100:.1f}%) -> data/val.csv")
     print(f"test:  {len(test_df)} строк ({len(test_df)/len(df_clean)*100:.1f}%) -> data/test.csv")
 
 
