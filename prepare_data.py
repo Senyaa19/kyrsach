@@ -9,7 +9,7 @@ INPUT_FILE = OUTPUT_DIR / "insurance_claims_rb_5000.csv"
 RANDOM_STATE = 42
 
 # Поля с персональными данными и техническими реквизитами, которые не нужны для обучения модели
-COLUMNS_TO_DROP = ["full_name", "phone", "email", "address", "policy_number", "channel", "created"]
+COLUMNS_TO_DROP = ["claim_id", "full_name", "phone", "email", "address", "policy_number", "channel", "created"]
 
 
 def normalize_text(value: str) -> str:
@@ -84,12 +84,10 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
     print(f"Удалено строк с пустым целевыми метками: {before_drop_na - len(df)}")
 
     # 3. Заполнение пропусков в остальных признаках
-    if "incident_category" in df.columns:
-        df["incident_category"] = df["incident_category"].fillna("не указано")
-    if "incident_summary" in df.columns:
-        df["incident_summary"] = df["incident_summary"].fillna("")
-    if "amount" in df.columns and df["amount"].isna().any():
-        df["amount"] = df["amount"].fillna(df["amount"].median())
+    df["incident_category"] = df["incident_category"].fillna("не указано")
+    df["incident_summary"] = df["incident_summary"].fillna("")
+    df["amount"] = df["amount"].fillna(df["amount"].median())
+    df["policy_type"] = df["policy_type"].fillna("")
 
     # 4. Нормализация текстовых полей
     text_cols = df.select_dtypes(include=['string']).columns
