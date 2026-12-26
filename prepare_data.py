@@ -45,8 +45,7 @@ def run_eda(df: pd.DataFrame, title: str = "ПАСПОРТ И РАЗВЕДОЧН
     norm_text = df["claim_text"].fillna("").str.lower().str.strip()
     
     print(f"Дубли claim_text (точные): {df['claim_text'].dropna().duplicated().sum()}")
-    df["claim_text"] = norm_text
-    print(f"Дубли claim_text (после нормализации): {df['claim_text'].dropna().duplicated().sum()}\n")
+    print(f"Дубли claim_text (после нормализации): {norm_text.dropna().duplicated().sum()}\n")
 
     for target in ("claim_type", "priority"):
         print(f"--- Распределение целевой переменной: {target} ---")
@@ -73,10 +72,9 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     initial_rows = len(df)
 
-    # 1. Удаление полных дубликатов и дубликатов по claim_text
+    # 1. Удаление полных дубликатов
     df = df.drop_duplicates()
-    df = df.drop_duplicates(subset=["claim_text"], keep="first")
-    print(f"Удалено дубликатов строк claim_text: {initial_rows - len(df)}")
+    print(f"Удалено дубликатов строк: {initial_rows - len(df)}")
 
     # 2. Удаление строк с пропусками в критичных полях (текст обращения и целевые классы)
     before_drop_na = len(df)
@@ -85,9 +83,9 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
 
     # 3. Заполнение пропусков в остальных признаках
     df["incident_category"] = df["incident_category"].fillna("не указано")
+    df["claim_text"] = df["claim_text"].fillna("не указано")
     df["incident_summary"] = df["incident_summary"].fillna("")
     df["amount"] = df["amount"].fillna(df["amount"].median())
-    df["policy_type"] = df["policy_type"].fillna("")
 
     # 4. Нормализация текстовых полей
     text_cols = df.select_dtypes(include=['string']).columns
@@ -109,7 +107,7 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
-def split_dataset(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def split_dataset(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     # Стратификация одновременно по двум целевым переменным
     strat_key = df["claim_type"].astype(str) + "||" + df["priority"].astype(str)
 

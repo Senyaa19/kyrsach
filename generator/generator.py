@@ -145,29 +145,33 @@ def choose_priority(
     claim_key: str,
     cat_code: str,
     amount: float,
-    channel: str,
     rng: random.Random,
 ) -> str:
     weights = list(PRIORITY_WEIGHTS_MAP[claim_key])
 
-    if cat_code in ("DMS", "OSG"):
-        weights[0] += 0.10
-        weights[2] = max(0.05, weights[2] - 0.10)
+    if cat_code in ("DMS", "ACD"):
+        weights[0] += 0.12
+        weights[1] = max(0.03, weights[1] - 0.08)
+        weights[2] = max(0.02, weights[2] - 0.04)
+    elif cat_code in ("PRP", "KSK"):
+        weights[1] += 0.10
+        weights[0] = max(0.03, weights[0] - 0.08)
+        weights[2] = max(0.02, weights[2] - 0.02)
 
-    if amount >= 4500.0:
-        weights[0] += 0.15
-        weights[2] = max(0.03, weights[2] - 0.10)
-    elif amount < 400.0:
-        weights[2] += 0.15
-        weights[0] = max(0.05, weights[0] - 0.10)
+    if amount >= 5000.0:
+        weights[0] += 0.45
+        weights[1] = max(0.02, weights[1] - 0.35)
+        weights[2] = max(0.01, weights[2] - 0.10)
+    elif amount <= 600.0:
+        weights[2] += 0.35
+        weights[0] = max(0.01, weights[0] - 0.15)
+        weights[1] = max(0.02, weights[1] - 0.20)
 
-    if channel == "registered_mail":
-        weights[0] += 0.08
-
-    if rng.random() < 0.1:
+    if rng.random() < 0.01:
         return rng.choice(PRIORITY_LEVELS)
 
     return rng.choices(PRIORITY_LEVELS, weights=weights, k=1)[0]
+
 
 
 def pick_template(claim_key: str, cat_code: str, rng: random.Random) -> str:
@@ -249,7 +253,7 @@ def generate_dataset(n_rows: int = 5000, seed: int = 42) -> pd.DataFrame:
         address = generate_address(fake, rng)
         amount = generate_amount(c_key, cat_info["claim_range"], rng)
 
-        priority = choose_priority(c_key, cat_code, amount, channel, rng)
+        priority = choose_priority(c_key, cat_code, amount, rng)
         raw_text = build_claim_text(
             claim_key=c_key,
             cat_code=cat_code,

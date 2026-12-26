@@ -1,17 +1,12 @@
 from pathlib import Path
-import joblib
 import numpy as np
 import pandas as pd
 
 from sklearn.compose import ColumnTransformer
-from sklearn.dummy import DummyClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
-    confusion_matrix,
     f1_score,
-    precision_score,
-    recall_score,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.pipeline import Pipeline
@@ -28,7 +23,7 @@ SUMMARY_COL = "incident_summary"
 CAT_COLS = ["policy_type", "incident_category"]
 AMOUNT_COLS = "amount"
 FEATURE_COLS = [TEXT_COL, SUMMARY_COL, *CAT_COLS, AMOUNT_COLS]
-ALPHA_GRID = (0.05, 0.125, 0.25, 0.5, 1.0, 2.0)
+ALPHA_GRID = (0.05, 0.125, 0.25, 0.4, 0.5, 0.7, 1.0, 2.0)
 
 
 def load_splits() -> tuple[pd.DataFrame, pd.DataFrame]:

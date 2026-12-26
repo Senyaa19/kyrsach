@@ -580,11 +580,11 @@ MIXED_TEMPLATES = [
 ]
 
 PRIORITY_WEIGHTS_MAP = {
-    "payout_claim": [0.25, 0.55, 0.20],
-    "delay_complaint": [0.40, 0.45, 0.15],
-    "amount_dispute": [0.35, 0.50, 0.15],
-    "refusal_appeal": [0.55, 0.35, 0.10],
-    "recalculation_correction": [0.20, 0.55, 0.25],
+        "refusal_appeal": [0.90, 0.07, 0.03],
+        "delay_complaint": [0.82, 0.13, 0.05],
+        "amount_dispute": [0.15, 0.75, 0.10],
+        "payout_claim": [0.10, 0.72, 0.18],
+        "recalculation_correction": [0.04, 0.21, 0.75],
 }
 
 TYPO_REPLACEMENTS = {
