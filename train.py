@@ -1,12 +1,16 @@
 from pathlib import Path
 import numpy as np
 import pandas as pd
-
+from sklearn.dummy import DummyClassifier
 from sklearn.compose import ColumnTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+import joblib
 from sklearn.metrics import (
+    confusion_matrix,
     f1_score,
+    precision_score,
+    recall_score,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.pipeline import Pipeline
@@ -37,6 +41,29 @@ def load_splits() -> tuple[pd.DataFrame, pd.DataFrame]:
 
     return train_df, test_df
 
+def evaluate_predictions(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
+    return {
+        "macro_f1": round(f1_score(y_true, y_pred, average="macro", zero_division=0), 4),
+        "precision_macro": round(precision_score(y_true, y_pred, average="macro", zero_division=0), 4),
+        "recall_macro": round(recall_score(y_true, y_pred, average="macro", zero_division=0), 4),
+    }
+
+def build_most_frequent_baseline() -> DummyClassifier:
+    return DummyClassifier(strategy="most_frequent")
+
+def print_confusion_matrix(
+    y_true: pd.Series, y_pred: np.ndarray, title: str
+) -> pd.DataFrame:
+    labels = sorted(y_true.unique().tolist())
+    cm = confusion_matrix(y_true, y_pred, labels=labels)
+    cm_df = pd.DataFrame(
+        cm,
+        index=[f"fact: {lbl}" for lbl in labels],
+        columns=[f"pred: {lbl}" for lbl in labels],
+    )
+    print(f"\n--- Матрица ошибок: {title} ---")
+    print(cm_df.to_string())
+    return cm_df
 
 def build_main_model(
     alpha: float = 0.5,
@@ -130,30 +157,54 @@ def tune_alpha_grid(
 
 def main() -> None:
     MODELS_DIR.mkdir(exist_ok=True)
-    REPORTS_DIR.mkdir(exist_ok=True)
 
     train_df, test_df = load_splits()
     print(f"Загружены выборки: train={len(train_df)}, test={len(test_df)}")
+
+    bundle: dict[str, object] = {}
 
     for target in TARGETS:
         print(f"\n================ ЗАДАЧА: {target} ================")
         y_train = train_df[target]
         y_test = test_df[target]
-        
-        # 1. Подбор alpha через GridSearchCV + StratifiedKFold по macro F1
+
+        baseline = build_most_frequent_baseline()
+        baseline.fit(train_df[FEATURE_COLS], y_train)
+        base_test_pred = baseline.predict(test_df[FEATURE_COLS])
+        base_test_m = evaluate_predictions(y_test, base_test_pred)
+
+        # Подбор alpha через GridSearchCV + StratifiedKFold по macro F1
         final_model, best_alpha, best_cv_macro_f1 = tune_alpha_grid(
             train_df,
             y_train,
             class_weight="balanced",
         )
-
         print(
             f"Подобранный alpha на train {target}: {best_alpha} (CV Macro-F1={best_cv_macro_f1})"
         )
 
         test_pred = final_model.predict(test_df[FEATURE_COLS])
-        test_macro_f1  =  round(f1_score(y_test, test_pred, average="macro", zero_division=0), 4)
-        print(f"Test Macro-F1 {target}: {test_macro_f1}")
+        main_test_m = evaluate_predictions(y_test, test_pred)
+
+        print("\nСводная таблица сравнение моделей:")
+        summary_df = pd.DataFrame(
+            [
+                {"model": "MostFrequent (baseline)", **base_test_m},
+                {"model": f"AllFeatures TF-IDF + LogReg (main, alpha={best_alpha})", **main_test_m},
+            ]
+        )
+        print(summary_df.to_string(index=False))
+
+        print_confusion_matrix(y_test, test_pred, f"{target} (train, test)")
+        
+        bundle[f"{target}_main"] = final_model
+        
+    joblib.dump(
+        {"models": bundle, "feature_cols": FEATURE_COLS, "targets": TARGETS},
+        MODELS_DIR / "model_bundle.joblib",
+    )
+    print("\nСохранено:")
+    print(f"- модели: {MODELS_DIR / 'model_bundle.joblib'}")
    
 if __name__ == "__main__":
     main()
